@@ -1626,7 +1626,8 @@ class SCPO_Engine {
 	 * until none is left; one that would momentarily form a loop (A under B while
 	 * B is still under A) is retried after the others have landed.
 	 *
-	 * The caller has already checked that the user may edit every moved post.
+	 * The caller has checked that the user may reorder every row; moving one to
+	 * another parent additionally needs edit_post, checked here.
 	 *
 	 * @param array<int,int> $moves Map of post ID => new parent ID.
 	 * @return true|WP_Error
@@ -1641,6 +1642,11 @@ class SCPO_Engine {
 			}
 			if ( (int) $post->post_parent === $parent ) {
 				continue;
+			}
+			// The row check also passes posts a "Who can reorder" role may only
+			// reorder; a new parent changes the URL, which is an edit.
+			if ( ! current_user_can( 'edit_post', $id ) ) {
+				return new WP_Error( 'scpo_parent', __( 'Permission denied.', 'simple-custom-post-order' ) );
 			}
 			if ( $parent > 0 ) {
 				$new_parent = get_post( $parent );
@@ -2347,7 +2353,7 @@ class SCPO_Engine {
 				esc_html( translate_user_role( $role['name'] ) )
 			);
 		}
-		echo '<p class="description">' . esc_html__( 'Restrict drag-and-drop reordering to these roles. Leave all unchecked to allow anyone who can edit posts (default). Developers can override with the scpo_capability filter.', 'simple-custom-post-order' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Restrict drag-and-drop reordering to these roles. A role ticked here can reorder every item in the lists it can open, including posts it cannot edit, such as other people\'s or (for Contributors) published ones. Leave all unchecked to let anyone who can edit posts reorder the items they can edit (default). Developers can override with the scpo_capability filter.', 'simple-custom-post-order' ) . '</p>';
 		echo '</fieldset>';
 	}
 
@@ -2422,8 +2428,23 @@ class SCPO_Engine {
 		if ( is_multisite() && is_super_admin() ) {
 			return true;
 		}
-		$user = wp_get_current_user();
-		return (bool) array_intersect( $roles, (array) $user->roles );
+		return $this->user_has_granted_role();
+	}
+
+	/**
+	 * Whether the current user holds a role ticked in "Who can reorder".
+	 *
+	 * False when no role is ticked: the default grants reordering to everyone
+	 * with the reorder capability, which is not an explicit grant.
+	 *
+	 * @return bool
+	 */
+	private function user_has_granted_role(): bool {
+		$roles = $this->get_allowed_roles();
+		if ( empty( $roles ) ) {
+			return false;
+		}
+		return (bool) array_intersect( $roles, (array) wp_get_current_user()->roles );
 	}
 
 	/**
@@ -2435,6 +2456,14 @@ class SCPO_Engine {
 	 * belong to an enabled sortable post type, and be editable by the current
 	 * user under that type's own capabilities — so e.g. someone who can edit
 	 * posts but not pages cannot reorder pages.
+	 *
+	 * A role ticked in "Who can reorder" is itself the permission to change the
+	 * order (not the content) of any row in a list that role can open (see
+	 * user_may_reorder_listed_post()). Without that, a Contributor or Author
+	 * ticked there was refused every drag on the All view, because the dragged
+	 * page always holds posts they cannot edit — published ones, or other
+	 * people's. Changing a parent still requires edit_post on the moved row
+	 * (apply_post_parent_moves()), since that changes the item's URL.
 	 *
 	 * @param int        $post_id Post ID.
 	 * @param array|null $objects Enabled post types; fetched when null.
@@ -2454,7 +2483,35 @@ class SCPO_Engine {
 		if ( ! in_array( $post->post_type, $objects, true ) ) {
 			return false;
 		}
-		return current_user_can( 'edit_post', $post_id );
+		return current_user_can( 'edit_post', $post_id ) || $this->user_may_reorder_listed_post( $post );
+	}
+
+	/**
+	 * Whether a role ticked in "Who can reorder" lets the current user reorder a
+	 * post they cannot edit: they must be able to open the type's list screen,
+	 * and the post must be a row that screen shows them — an orderable status,
+	 * and for a private status (others' private posts) read access to it,
+	 * exactly as WP_Query filters private rows on the "All" view.
+	 *
+	 * @param WP_Post $post Post of an enabled type.
+	 * @return bool
+	 */
+	private function user_may_reorder_listed_post( WP_Post $post ): bool {
+		if ( ! $this->user_has_granted_role() ) {
+			return false;
+		}
+		$type = get_post_type_object( $post->post_type );
+		if ( ! $type || ! current_user_can( $type->cap->edit_posts ) ) {
+			return false;
+		}
+		if ( ! in_array( $post->post_status, $this->order_post_statuses(), true ) ) {
+			return false;
+		}
+		$status = get_post_status_object( $post->post_status );
+		if ( $status && $status->private ) {
+			return current_user_can( 'read_post', $post->ID );
+		}
+		return true;
 	}
 
 	/**
@@ -2593,13 +2650,13 @@ class SCPO_Engine {
 
 		$order = (int) get_post_field( 'menu_order', $post_id );
 
-		// `scpo_set_position` requires edit_post on this specific row (2.8.3), but
-		// the column itself is registered off the broad reorder capability. Where
-		// the two disagree — most often a CPT registered with a custom
-		// `capability_type` and no `map_meta_cap`, so even administrators fail the
-		// meta-cap check — an editable input would render and then reject every
-		// save. Show the number read-only instead of a control that cannot work.
-		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		// `scpo_set_position` checks this specific row (2.8.3), but the column
+		// itself is registered off the broad reorder capability. Where the two
+		// disagree — most often a CPT registered with a custom `capability_type`
+		// and no `map_meta_cap`, so even administrators fail the meta-cap check —
+		// an editable input would render and then reject every save. Show the
+		// number read-only instead of a control that cannot work.
+		if ( ! $this->scporder_user_can_edit_post( $post_id ) ) {
 			printf(
 				'<span class="scpo-order-static" title="%s">%d</span>',
 				esc_attr__( 'You do not have permission to reorder this item.', 'simple-custom-post-order' ),
@@ -2667,8 +2724,9 @@ class SCPO_Engine {
 		}
 
 		// Object-level authorization: holding the reorder capability is not enough,
-		// the user must be able to edit this specific post (defense against IDOR).
-		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		// the user must be able to edit this specific post, or reorder it through a
+		// "Who can reorder" role (defense against IDOR).
+		if ( ! $this->scporder_user_can_edit_post( $post_id ) ) {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
 		}
 
