@@ -5,6 +5,20 @@ WordPress.org-formatted history lives in [`readme.txt`](readme.txt); this file m
 recent releases in [Keep a Changelog](https://keepachangelog.com/) style and follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.9.2] - 2026-12-01
+
+### Fixed
+- **Roles ticked in *Who can reorder* got "Permission denied" on every drag** (forum report by northernbear). A drag sends every row on the list page, and since 2.8.3 each row had to pass `edit_post`. Contributors cannot edit published posts or other people's posts, and Authors cannot edit other people's posts, so a ticked Contributor or Author was refused on any page holding such a row, which is every page of the All view. A ticked role is now itself the permission to reorder: for those users a post passes when they hold the type's `cap->edit_posts`, its status is one the list shows (`order_post_statuses()`), and, for a private status, they pass `read_post`. That is the set of rows the type's All list shows them (`user_may_reorder_listed_post()`). With no role ticked, the strict per-row `edit_post` rule is unchanged. The Order column's input and `scpo_set_position` follow the same rule.
+
+### Security
+- Changing a parent by dragging still requires `edit_post` on the moved item, because it changes the item's URL. The check now lives in `apply_post_parent_moves()` itself instead of relying on the caller's row check. Other users' private posts, trashed posts, and post types whose list a role cannot open stay refused.
+
+### Changed
+- The *Who can reorder* description says that a ticked role can reorder items it cannot edit.
+
+### Tests
+- 13 regression checks cover the ticked and unticked cases, private and trashed posts, a type the role cannot open, the Order column, and parent changes. Five of them fail on 2.9.1.
+
 ## [2.9.1] - 2026-11-26
 
 ### Changed

@@ -4,7 +4,7 @@ Tags: post order, custom post order, sort posts, reorder posts, drag drop order
 Requires at least: 6.2
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 2.9.1
+Stable tag: 2.9.2
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -332,6 +332,11 @@ Deactivating leaves everything in place, so reactivating restores your order. De
 3. Settings page - select the post types and taxonomies to sort
 
 == Changelog ==
+
+= 2.9.2 - 2026-12-01 =
+
+* Fixed "Permission denied" for roles ticked under *Who can reorder*. Contributors and Authors could not reorder at all, because every list page holds posts they cannot edit (published ones, or other people's). A ticked role can now reorder everything in the lists it can open; it still cannot edit those posts. With no role ticked, nothing changes.
+* Changing a page's parent by dragging still requires permission to edit that page, because it changes the page's address.
 
 = 2.9.1 - 2026-11-26 =
 
@@ -744,6 +749,9 @@ Note: full parent/child ordering (keeping a drag within its own level) is still 
 * Initial release
 
 == Upgrade Notice ==
+
+= 2.9.2 =
+Fixes "Permission denied" for Contributors and Authors ticked under Who can reorder: a ticked role can now reorder everything in the lists it can open. With no role ticked, nothing changes.
 
 = 2.9.1 =
 Explains in the opt-in Parent / child setting that nesting a page changes its URL, and clears Plugin Check's remaining errors. How orders are saved is unchanged.

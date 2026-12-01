@@ -2,10 +2,10 @@
 # This file is distributed under the GPLv3 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Simple Custom Post Order 2.9.1\n"
+"Project-Id-Version: Simple Custom Post Order 2.9.2\n"
 "Report-Msgid-Bugs-To: "
 "https://wordpress.org/support/plugin/simple-custom-post-order\n"
-"POT-Creation-Date: 2026-11-26 16:39:52+00:00\n"
+"POT-Creation-Date: 2026-12-01 09:16:59+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -246,7 +246,7 @@ msgid ""
 msgstr ""
 
 #: simple-custom-post-order.php:1091 simple-custom-post-order.php:1169
-#: simple-custom-post-order.php:1440 simple-custom-post-order.php:2694
+#: simple-custom-post-order.php:1440 simple-custom-post-order.php:2752
 msgid "Could not read the current order. Please try again."
 msgstr ""
 
@@ -306,9 +306,9 @@ msgstr ""
 
 #: simple-custom-post-order.php:1390 simple-custom-post-order.php:1413
 #: simple-custom-post-order.php:1424 simple-custom-post-order.php:1613
-#: simple-custom-post-order.php:1712 simple-custom-post-order.php:1805
-#: simple-custom-post-order.php:2658 simple-custom-post-order.php:2672
-#: simple-custom-post-order.php:3218
+#: simple-custom-post-order.php:1649 simple-custom-post-order.php:1718
+#: simple-custom-post-order.php:1811 simple-custom-post-order.php:2715
+#: simple-custom-post-order.php:2730 simple-custom-post-order.php:3276
 msgid "Permission denied."
 msgstr ""
 
@@ -317,11 +317,11 @@ msgid "Invalid data."
 msgstr ""
 
 #: simple-custom-post-order.php:1443 simple-custom-post-order.php:1478
-#: simple-custom-post-order.php:1498 simple-custom-post-order.php:2698
+#: simple-custom-post-order.php:1498 simple-custom-post-order.php:2756
 msgid "The list has changed. Reload it before reordering."
 msgstr ""
 
-#: simple-custom-post-order.php:1548 simple-custom-post-order.php:2728
+#: simple-custom-post-order.php:1548 simple-custom-post-order.php:2786
 msgid "Order updated."
 msgstr ""
 
@@ -329,117 +329,117 @@ msgstr ""
 msgid "Changing the parent by dragging is turned off."
 msgstr ""
 
-#: simple-custom-post-order.php:1640 simple-custom-post-order.php:1706
+#: simple-custom-post-order.php:1641 simple-custom-post-order.php:1712
 msgid "This item cannot have a parent."
 msgstr ""
 
-#: simple-custom-post-order.php:1653 simple-custom-post-order.php:1715
+#: simple-custom-post-order.php:1659 simple-custom-post-order.php:1721
 msgid "That item cannot be used as a parent."
 msgstr ""
 
-#: simple-custom-post-order.php:1679
+#: simple-custom-post-order.php:1685
 msgid "The parent could not be changed."
 msgstr ""
 
-#: simple-custom-post-order.php:1687 simple-custom-post-order.php:1740
+#: simple-custom-post-order.php:1693 simple-custom-post-order.php:1746
 msgid "An item cannot be placed inside itself."
 msgstr ""
 
-#: simple-custom-post-order.php:1841
+#: simple-custom-post-order.php:1847
 msgid "Sortable Post Types"
 msgstr ""
 
-#: simple-custom-post-order.php:1848 simple-custom-post-order.php:1864
+#: simple-custom-post-order.php:1854 simple-custom-post-order.php:1870
 msgid "Enable sorting for:"
 msgstr ""
 
-#: simple-custom-post-order.php:1857
+#: simple-custom-post-order.php:1863
 msgid "Sortable Taxonomies"
 msgstr ""
 
-#: simple-custom-post-order.php:1873
+#: simple-custom-post-order.php:1879
 msgid "Drag & Drop Engine"
 msgstr ""
 
-#: simple-custom-post-order.php:1880 simple-custom-post-order.php:2196
+#: simple-custom-post-order.php:1886 simple-custom-post-order.php:2202
 msgid "Sorting engine"
 msgstr ""
 
-#: simple-custom-post-order.php:1888
+#: simple-custom-post-order.php:1894
 msgid "Drag handle"
 msgstr ""
 
-#: simple-custom-post-order.php:1897
+#: simple-custom-post-order.php:1903
 msgid "Advanced Options"
 msgstr ""
 
-#: simple-custom-post-order.php:1904
+#: simple-custom-post-order.php:1910
 msgid "Advanced View"
 msgstr ""
 
-#: simple-custom-post-order.php:1912 simple-custom-post-order.php:2302
+#: simple-custom-post-order.php:1918 simple-custom-post-order.php:2308
 msgid "New items"
 msgstr ""
 
-#: simple-custom-post-order.php:1920
+#: simple-custom-post-order.php:1926
 msgid "Parent / child"
 msgstr ""
 
-#: simple-custom-post-order.php:1928
+#: simple-custom-post-order.php:1934
 msgid "Order column"
 msgstr ""
 
-#: simple-custom-post-order.php:1936 simple-custom-post-order.php:2341
+#: simple-custom-post-order.php:1942 simple-custom-post-order.php:2347
 msgid "Who can reorder"
 msgstr ""
 
-#: simple-custom-post-order.php:2090
+#: simple-custom-post-order.php:2096
 msgid "Select which post types should have drag-and-drop sorting enabled."
 msgstr ""
 
-#: simple-custom-post-order.php:2115
+#: simple-custom-post-order.php:2121
 msgid "Post Types"
 msgstr ""
 
-#: simple-custom-post-order.php:2140
+#: simple-custom-post-order.php:2146
 msgid "Select which taxonomies should have drag-and-drop sorting enabled."
 msgstr ""
 
-#: simple-custom-post-order.php:2154
+#: simple-custom-post-order.php:2160
 msgid "Taxonomies"
 msgstr ""
 
-#: simple-custom-post-order.php:2179
+#: simple-custom-post-order.php:2185
 msgid ""
 "Choose how drag-and-drop reordering behaves. Saving works identically "
 "either way — only the interface differs."
 msgstr ""
 
-#: simple-custom-post-order.php:2201
+#: simple-custom-post-order.php:2207
 msgid ""
 "Modern — smooth animation, touch & keyboard support, save feedback "
 "(recommended)"
 msgstr ""
 
-#: simple-custom-post-order.php:2206
+#: simple-custom-post-order.php:2212
 msgid "Classic — legacy jQuery UI (use only if the modern engine causes a problem)"
 msgstr ""
 
-#: simple-custom-post-order.php:2210
+#: simple-custom-post-order.php:2216
 msgid ""
 "A theme or plugin is currently overriding this choice via the "
 "scpo_use_sortablejs filter, so the option above may not reflect what loads."
 msgstr ""
 
-#: simple-custom-post-order.php:2212
+#: simple-custom-post-order.php:2218
 msgid "Developers can override this per-site with the scpo_use_sortablejs filter."
 msgstr ""
 
-#: simple-custom-post-order.php:2244
+#: simple-custom-post-order.php:2250
 msgid "Show this drag handle when hovering a row"
 msgstr ""
 
-#: simple-custom-post-order.php:2247
+#: simple-custom-post-order.php:2253
 msgid ""
 "Rows stay draggable from anywhere — this just adds the grip icon as a hover "
 "cue. Keyboard users can always reveal the handle by tabbing to a row, so "
@@ -447,25 +447,25 @@ msgid ""
 "engine."
 msgstr ""
 
-#: simple-custom-post-order.php:2257
+#: simple-custom-post-order.php:2263
 msgid "Configure advanced plugin options."
 msgstr ""
 
-#: simple-custom-post-order.php:2272
+#: simple-custom-post-order.php:2278
 msgid "Show all registered post types (including hidden ones)"
 msgstr ""
 
-#: simple-custom-post-order.php:2274
+#: simple-custom-post-order.php:2280
 msgid ""
 "Enable this to see post types that are normally hidden from the admin menu. "
 "For advanced users only."
 msgstr ""
 
-#: simple-custom-post-order.php:2289
+#: simple-custom-post-order.php:2295
 msgid "Let me change an item’s parent by dragging it sideways"
 msgstr ""
 
-#: simple-custom-post-order.php:2291
+#: simple-custom-post-order.php:2297
 msgid ""
 "On hierarchical post types (such as Pages) and taxonomies (such as "
 "Categories), drag a row to the right to nest it under the item above, or to "
@@ -477,89 +477,91 @@ msgid ""
 "override with the scpo_allow_reparent filter."
 msgstr ""
 
-#: simple-custom-post-order.php:2306
+#: simple-custom-post-order.php:2312
 msgid "Add to the bottom of the order"
 msgstr ""
 
-#: simple-custom-post-order.php:2311
+#: simple-custom-post-order.php:2317
 msgid "Add to the top of the order (default)"
 msgstr ""
 
-#: simple-custom-post-order.php:2313
+#: simple-custom-post-order.php:2319
 msgid ""
 "Where a newly created item lands in the manual order of an enabled post "
 "type."
 msgstr ""
 
-#: simple-custom-post-order.php:2327
+#: simple-custom-post-order.php:2333
 msgid "Show an editable “Order” number column on enabled post-type lists"
 msgstr ""
 
-#: simple-custom-post-order.php:2329
+#: simple-custom-post-order.php:2335
 msgid ""
 "Adds a column where you can type an exact position — handy for jumping an "
 "item across paginated lists. Hide it any time via Screen Options. Off by "
 "default."
 msgstr ""
 
-#: simple-custom-post-order.php:2350
+#: simple-custom-post-order.php:2356
 msgid ""
-"Restrict drag-and-drop reordering to these roles. Leave all unchecked to "
-"allow anyone who can edit posts (default). Developers can override with the "
-"scpo_capability filter."
+"Restrict drag-and-drop reordering to these roles. A role ticked here can "
+"reorder every item in the lists it can open, including posts it cannot "
+"edit, such as other people's or (for Contributors) published ones. Leave "
+"all unchecked to let anyone who can edit posts reorder the items they can "
+"edit (default). Developers can override with the scpo_capability filter."
 msgstr ""
 
-#: simple-custom-post-order.php:2585
+#: simple-custom-post-order.php:2642
 msgid "Order"
 msgstr ""
 
-#: simple-custom-post-order.php:2605
+#: simple-custom-post-order.php:2662
 msgid "You do not have permission to reorder this item."
 msgstr ""
 
-#: simple-custom-post-order.php:2615
+#: simple-custom-post-order.php:2672
 msgid "Set position"
 msgstr ""
 
-#: simple-custom-post-order.php:2637
+#: simple-custom-post-order.php:2694
 msgid "Couldn’t update the order — please try again."
 msgstr ""
 
-#: simple-custom-post-order.php:2638
+#: simple-custom-post-order.php:2695
 msgid ""
 "Your session expired and the order wasn’t saved. Please reload the page and "
 "try again."
 msgstr ""
 
-#: simple-custom-post-order.php:2639
+#: simple-custom-post-order.php:2696
 msgid ""
 "Couldn’t reach the server, so the order wasn’t saved. Check your connection "
 "and try again."
 msgstr ""
 
-#: simple-custom-post-order.php:2666
+#: simple-custom-post-order.php:2723
 msgid "Invalid item."
 msgstr ""
 
-#: simple-custom-post-order.php:2676 simple-custom-post-order.php:2705
+#: simple-custom-post-order.php:2734 simple-custom-post-order.php:2763
 msgid "Invalid position."
 msgstr ""
 
-#: simple-custom-post-order.php:3230
+#: simple-custom-post-order.php:3288
 msgid "No items selected."
 msgstr ""
 
-#: simple-custom-post-order.php:3244 simple-custom-post-order.php:3254
+#: simple-custom-post-order.php:3302 simple-custom-post-order.php:3312
 msgid "Failed to reset items."
 msgstr ""
 
-#: simple-custom-post-order.php:3263
+#: simple-custom-post-order.php:3321
 msgid ""
 "Order values were reset, but sorting could not be disabled. Please try "
 "resetting again."
 msgstr ""
 
-#: simple-custom-post-order.php:3267
+#: simple-custom-post-order.php:3325
 msgid "Items have been reset."
 msgstr ""
 
