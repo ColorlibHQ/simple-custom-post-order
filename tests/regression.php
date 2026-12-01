@@ -875,6 +875,73 @@ remove_filter( 'scpo_allow_reparent', $reparent_on );
 wp_set_current_user( $user_before );
 
 /* ------------------------------------------------------------------ */
+section( '"Who can reorder" roles (forum: Permission Denied for Contributors)' );
+$admin_id = (int) ( getenv( 'SCPO_USER' ) ?: 1 );
+wp_set_current_user( $admin_id );
+begin();
+$contrib = wp_insert_user( [ 'user_login' => 'scpo_contrib_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'contributor' ] );
+$auth    = wp_insert_user( [ 'user_login' => 'scpo_auth_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'author' ] );
+$mk      = static function ( int $author, string $status, string $type = 'post' ): int {
+	return (int) wp_insert_post( [ 'post_title' => "scpo grant $status", 'post_status' => $status, 'post_author' => $author, 'post_type' => $type ] );
+};
+$p_admin   = $mk( $admin_id, 'publish' );
+$p_auth    = $mk( $auth, 'publish' );
+$p_cdraft  = $mk( $contrib, 'draft' );
+$p_private = $mk( $admin_id, 'private' );
+$p_trash   = $mk( $admin_id, 'draft' );
+wp_trash_post( $p_trash );
+$page      = $mk( $admin_id, 'publish', 'page' );
+// A hierarchical type on post capabilities, so a Contributor can open its list.
+register_post_type( 'scpo_grant_tree', [ 'hierarchical' => true, 'show_ui' => true, 'capability_type' => 'post', 'map_meta_cap' => true ] );
+$tree_a    = $mk( $admin_id, 'publish', 'scpo_grant_tree' );
+$tree_b    = $mk( $admin_id, 'publish', 'scpo_grant_tree' );
+$listed    = [ $p_admin, $p_auth, $p_cdraft ]; // the All view, as a Contributor sees it
+$o         = get_option( 'scporder_options' );
+$o['objects'] = array_values( array_unique( array_merge( (array) $o['objects'], [ 'post', 'page', 'scpo_grant_tree' ] ) ) );
+$o['allowed_roles'] = [];
+update_option( 'scporder_options', $o );
+$drag = static function ( array $ids ) use ( $pages_payload ) {
+	return ajax( 'update_menu_order', [ 'nonce' => wp_create_nonce( 'scporder_nonce_action' ), 'order' => $pages_payload( array_reverse( $ids ) ) ] );
+};
+$denied = static function ( $r ): bool { return is_array( $r ) && empty( $r['success'] ) && 'Permission denied.' === ( $r['data']['message'] ?? '' ); };
+
+wp_set_current_user( $contrib );
+t( 'no role ticked: a Contributor still cannot reorder posts they cannot edit', $denied( $drag( $listed ) ) );
+t( 'no role ticked: a Contributor can reorder their own drafts', ! empty( $drag( [ $p_cdraft ] )['success'] ) );
+
+wp_set_current_user( $admin_id );
+$o['allowed_roles'] = [ 'administrator', 'editor', 'author', 'contributor' ];
+update_option( 'scporder_options', $o );
+
+wp_set_current_user( $contrib );
+$r = $drag( $listed );
+t( 'ticked: a Contributor can reorder published and other people\'s posts', ! empty( $r['success'] ), $why( $r ) );
+t( 'ticked: the content stays uneditable for them', ! current_user_can( 'edit_post', $p_admin ) );
+t( 'ticked: others\' private posts (not in their list) are still refused', $denied( $drag( array_merge( $listed, [ $p_private ] ) ) ) );
+t( 'ticked: a trashed post is still refused', $denied( $drag( array_merge( $listed, [ $p_trash ] ) ) ) );
+t( 'ticked: a type whose list they cannot open (pages) is still refused', $denied( $drag( [ $page ] ) ) );
+$r = ajax( 'scpo_ajax_set_position', [ 'nonce' => wp_create_nonce( 'scporder_nonce_action' ), 'id' => $p_admin, 'position' => 1 ] );
+t( 'ticked: the Order column can move someone else\'s published post', ! empty( $r['success'] ), $why( $r ) );
+t( 'ticked: a hierarchical type they can open can be reordered', ! empty( $drag( [ $tree_a, $tree_b ] )['success'] ) );
+$pm = scpo_private( 'apply_post_parent_moves', [ $tree_b => $tree_a ] );
+clean_post_cache( $tree_b );
+t( 'ticked: changing a parent still needs edit_post', is_wp_error( $pm ) && 'Permission denied.' === $pm->get_error_message() && 0 === (int) get_post_field( 'post_parent', $tree_b ), is_wp_error( $pm ) ? $pm->get_error_message() : 'no error' );
+
+wp_set_current_user( $auth );
+t( 'ticked: an Author can reorder other people\'s posts', ! empty( $drag( $listed )['success'] ) );
+
+wp_set_current_user( $admin_id );
+$o['allowed_roles'] = [ 'administrator', 'editor' ];
+update_option( 'scporder_options', $o );
+wp_set_current_user( $auth );
+t( 'an unticked role cannot reorder at all', $denied( $drag( [ $p_auth ] ) ) );
+
+wp_set_current_user( $admin_id );
+rollback();
+unregister_post_type( 'scpo_grant_tree' );
+wp_set_current_user( $user_before );
+
+/* ------------------------------------------------------------------ */
 section( 'Database failures and query opt-out' );
 $nonce = wp_create_nonce( 'scporder_nonce_action' );
 foreach ( [ 'update_menu_order', 'scpo_ajax_set_position', 'scpo_ajax_reset_order' ] as $method ) {
