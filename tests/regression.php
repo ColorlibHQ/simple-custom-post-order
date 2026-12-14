@@ -942,6 +942,56 @@ unregister_post_type( 'scpo_grant_tree' );
 wp_set_current_user( $user_before );
 
 /* ------------------------------------------------------------------ */
+section( '"Who can reorder" never opens up by itself' );
+require_once ABSPATH . 'wp-admin/includes/template.php'; // add_settings_error()
+$user_before = get_current_user_id();
+$admin_id    = (int) ( getenv( 'SCPO_USER' ) ?: 1 );
+wp_set_current_user( $admin_id );
+begin();
+add_role( 'SCPO_Shop_Editor', 'SCPO Shop Editor', [ 'read' => true, 'edit_posts' => true ] );
+$auth  = wp_insert_user( [ 'user_login' => 'scpo_open_auth_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'author' ] );
+$shop  = wp_insert_user( [ 'user_login' => 'scpo_open_shop_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'SCPO_Shop_Editor' ] );
+$mine  = (int) wp_insert_post( [ 'post_title' => 'scpo open', 'post_status' => 'publish', 'post_author' => $auth ] );
+$roles = static function (): array { return (array) ( get_option( 'scporder_options' )['allowed_roles'] ?? [] ); };
+$drag  = static function ( array $ids ) use ( $pages_payload ) {
+	return ajax( 'update_menu_order', [ 'nonce' => wp_create_nonce( 'scporder_nonce_action' ), 'order' => $pages_payload( $ids ) ] );
+};
+
+$o                  = get_option( 'scporder_options' );
+$o['objects']       = array_values( array_unique( array_merge( (array) $o['objects'], [ 'post', 'page' ] ) ) );
+$o['allowed_roles'] = [ 'SCPO_Shop_Editor' ];
+update_option( 'scporder_options', $o );
+t( 'a ticked role with capitals in its slug is saved', [ 'SCPO_Shop_Editor' ] === $roles(), json_encode( $roles() ) );
+wp_set_current_user( $auth );
+t( 'an Author left unticked is refused', $denied( $drag( [ $mine ] ) ) );
+wp_set_current_user( $shop );
+$r = $drag( [ $mine ] );
+t( 'the ticked role itself can reorder', ! empty( $r['success'] ), $why( $r ) );
+
+// The role disappears (the plugin that registers it is switched off), then an
+// unrelated save re-sanitizes the whole option.
+wp_set_current_user( $admin_id );
+remove_role( 'SCPO_Shop_Editor' );
+$r = ajax( 'scpo_ajax_reset_order', [ 'scpo_security' => wp_create_nonce( 'scpo-reset-order' ), 'items' => [ 'page' ] ] );
+t( 'Reset Order keeps a restriction to a role that is not registered right now', ! empty( $r['success'] ) && [ 'SCPO_Shop_Editor' ] === $roles(), $why( $r ) . ' ' . json_encode( $roles() ) );
+wp_set_current_user( $auth );
+t( 'the Author is still refused afterwards', $denied( $drag( [ $mine ] ) ) );
+
+wp_set_current_user( $admin_id );
+$o = get_option( 'scporder_options' );
+$GLOBALS['wp_settings_errors'] = [];
+update_option( 'scporder_options', array_merge( $o, [ 'allowed_roles' => [ 'scpo_no_such_role' ], 'order_column' => '1', '_scpo_form' => '1' ] ) );
+t( 'a form save with only unknown roles keeps the old list, saves the rest and says so once', [ 'SCPO_Shop_Editor' ] === $roles() && '1' === get_option( 'scporder_options' )['order_column'] && [ 'scpo_unknown_roles' ] === wp_list_pluck( get_settings_errors( 'scporder_options' ), 'code' ) );
+$GLOBALS['wp_settings_errors'] = [];
+update_option( 'scporder_options', array_merge( $o, [ 'allowed_roles' => [] ] ) );
+t( 'unticking every role still lifts the restriction', [] === $roles() );
+
+wp_set_current_user( $admin_id );
+rollback();
+wp_roles()->for_site( get_current_blog_id() ); // forget the rolled-back role changes
+wp_set_current_user( $user_before );
+
+/* ------------------------------------------------------------------ */
 section( 'Database failures and query opt-out' );
 $nonce = wp_create_nonce( 'scporder_nonce_action' );
 foreach ( [ 'update_menu_order', 'scpo_ajax_set_position', 'scpo_ajax_reset_order' ] as $method ) {

@@ -2023,14 +2023,44 @@ class SCPO_Engine {
 		// Optional numeric "Order" column (off by default).
 		$sanitized['order_column'] = ! empty( $input['order_column'] ) ? '1' : '0';
 
-		// Roles allowed to reorder. Empty array = fall back to the capability check.
-		$sanitized['allowed_roles'] = [];
-		if ( isset( $input['allowed_roles'] ) && is_array( $input['allowed_roles'] ) && function_exists( 'wp_roles' ) ) {
-			$valid_roles                = array_keys( wp_roles()->get_names() );
-			$sanitized['allowed_roles'] = array_values( array_intersect( $valid_roles, array_map( 'sanitize_key', array_filter( $input['allowed_roles'], 'is_string' ) ) ) );
-		}
+		$sanitized['allowed_roles'] = $this->sanitize_allowed_roles( $input );
 
 		return $sanitized;
+	}
+
+	/**
+	 * Roles allowed to reorder. An empty list means "no restriction", so a
+	 * selection must never become empty just because nothing in it validated.
+	 *
+	 * Slugs are matched exactly, like post types and taxonomies. sanitize_key()
+	 * used to lowercase them, so ticking only a role such as "Shop_Editor" was
+	 * stored as [] and let everyone who can edit posts reorder. When none of the
+	 * submitted roles is registered (its plugin is switched off while Reset Order
+	 * re-saves the option, say), the stored restriction stays in place.
+	 *
+	 * @param array $input Submitted option values.
+	 * @return string[]
+	 */
+	private function sanitize_allowed_roles( array $input ): array {
+		if ( empty( $input['allowed_roles'] ) || ! is_array( $input['allowed_roles'] ) ) {
+			return [];
+		}
+
+		$submitted = array_filter( $input['allowed_roles'], 'is_string' );
+		$roles     = array_values( array_unique( array_intersect( $submitted, array_keys( wp_roles()->get_names() ) ) ) );
+		if ( $roles ) {
+			return $roles;
+		}
+
+		if ( ! empty( $input['_scpo_form'] ) && function_exists( 'add_settings_error' ) ) {
+			add_settings_error(
+				'scporder_options',
+				'scpo_unknown_roles',
+				__( 'The roles selected under "Who can reorder" no longer exist, so that setting was not changed. Your other settings were saved.', 'simple-custom-post-order' )
+			);
+		}
+
+		return $this->get_allowed_roles();
 	}
 
 	/**
