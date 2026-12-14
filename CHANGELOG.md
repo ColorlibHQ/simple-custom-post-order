@@ -5,6 +5,19 @@ WordPress.org-formatted history lives in [`readme.txt`](readme.txt); this file m
 recent releases in [Keep a Changelog](https://keepachangelog.com/) style and follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.9.3] - 2026-12-14
+
+### Security
+- **The *Who can reorder* restriction could be dropped without anyone unticking it.** An empty `allowed_roles` list means "anyone who can edit posts", and validation could empty it. Slugs went through `sanitize_key()`, so ticking only a role such as `Shop_Editor` was stored as `[]`. Reset Order re-saves the whole option, so it also dropped a restriction to a role that was not registered at that moment (its plugin switched off). Slugs are now matched exactly, as post types and taxonomies have been since 2.8.9, and the stored list is kept when none of the submitted roles is registered; a save from the settings form then shows an error. Unticking every role still lifts the restriction. Sites that ticked such a role must tick it again, because the choice was never stored. Low severity: it affects display order only, and users could still move only items they can edit.
+- Drag saves load and check 100 rows at a time and stop at the first one the user may not reorder (`user_can_reorder_rows()`). A request can name any number of rows, and all of them were loaded before the first permission check. Every row is still checked before anything is written.
+
+### Changed
+- The *Who can reorder* description says that the Order field in the editor and Quick Edit is not restricted. Behaviour there is unchanged.
+- `settings.php` no longer calls `settings_errors()`. WordPress prints those on pages under Settings itself, so the new error would have appeared twice.
+
+### Tests
+- 16 unit and 11 regression checks cover the role list, Reset Order with an unregistered role, the settings notice, and refused and allowed drags longer than one batch. Six and eight of them fail on 2.9.2.
+
 ## [2.9.2] - 2026-12-01
 
 ### Fixed

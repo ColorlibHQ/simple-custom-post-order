@@ -4,7 +4,7 @@ Tags: post order, custom post order, sort posts, reorder posts, drag drop order
 Requires at least: 6.2
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 2.9.2
+Stable tag: 2.9.3
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -332,6 +332,13 @@ Deactivating leaves everything in place, so reactivating restores your order. De
 3. Settings page - select the post types and taxonomies to sort
 
 == Changelog ==
+
+= 2.9.3 - 2026-12-14 =
+
+* Fixed the *Who can reorder* restriction being dropped when the only ticked roles have capitals or spaces in their internal name (for example `Shop_Editor`). The choice was saved as "no restriction", so anyone who can edit posts could reorder. If you use such a role, please tick it again under Settings → SCPOrder: the earlier choice was never stored.
+* Fixed *Reset Order* dropping the restriction when the plugin that adds a ticked role is switched off at that moment.
+* Reordering requests are now checked in small batches and stop at the first item you may not reorder, so a refused request no longer makes the server load every item it names.
+* The *Who can reorder* setting now says that it does not restrict the Order field in the editor and Quick Edit.
 
 = 2.9.2 - 2026-12-01 =
 
@@ -749,6 +756,9 @@ Note: full parent/child ordering (keeping a drag within its own level) is still 
 * Initial release
 
 == Upgrade Notice ==
+
+= 2.9.3 =
+Security hardening for "Who can reorder": the restriction could be dropped for roles with capitals or spaces in their internal name, or by Reset Order. If you restrict reordering to such a role, tick it again under Settings → SCPOrder after updating.
 
 = 2.9.2 =
 Fixes "Permission denied" for Contributors and Authors ticked under Who can reorder: a ticked role can now reorder everything in the lists it can open. With no role ticked, nothing changes.
