@@ -1405,25 +1405,15 @@ class SCPO_Engine {
 		// does not prove the caller may edit the specific rows they submitted.
 		// Every ID must belong to an enabled sortable type the current user can
 		// actually edit (posts) or manage (terms), or the whole batch is refused.
+		if ( ! $this->user_can_reorder_rows( $ids, $is_posts ) ) {
+			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
+		}
+
 		if ( $is_posts ) {
-			_prime_post_caches( $ids, false, false );
-			$objects = $this->get_scporder_options_objects();
-			foreach ( $ids as $id ) {
-				if ( ! $this->scporder_user_can_edit_post( $id, $objects ) ) {
-					wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
-				}
-			}
 			$table     = $wpdb->posts;
 			$id_column = 'ID';
 			$column    = 'menu_order';
 		} else {
-			_prime_term_caches( $ids, false );
-			$tags = $this->get_scporder_options_tags();
-			foreach ( $ids as $id ) {
-				if ( ! $this->scporder_user_can_edit_term( $id, $tags ) ) {
-					wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
-				}
-			}
 			$table     = $wpdb->terms;
 			$id_column = 'term_id';
 			$column    = 'term_order';
@@ -2023,14 +2013,44 @@ class SCPO_Engine {
 		// Optional numeric "Order" column (off by default).
 		$sanitized['order_column'] = ! empty( $input['order_column'] ) ? '1' : '0';
 
-		// Roles allowed to reorder. Empty array = fall back to the capability check.
-		$sanitized['allowed_roles'] = [];
-		if ( isset( $input['allowed_roles'] ) && is_array( $input['allowed_roles'] ) && function_exists( 'wp_roles' ) ) {
-			$valid_roles                = array_keys( wp_roles()->get_names() );
-			$sanitized['allowed_roles'] = array_values( array_intersect( $valid_roles, array_map( 'sanitize_key', array_filter( $input['allowed_roles'], 'is_string' ) ) ) );
-		}
+		$sanitized['allowed_roles'] = $this->sanitize_allowed_roles( $input );
 
 		return $sanitized;
+	}
+
+	/**
+	 * Roles allowed to reorder. An empty list means "no restriction", so a
+	 * selection must never become empty just because nothing in it validated.
+	 *
+	 * Slugs are matched exactly, like post types and taxonomies. sanitize_key()
+	 * used to lowercase them, so ticking only a role such as "Shop_Editor" was
+	 * stored as [] and let everyone who can edit posts reorder. When none of the
+	 * submitted roles is registered (its plugin is switched off while Reset Order
+	 * re-saves the option, say), the stored restriction stays in place.
+	 *
+	 * @param array $input Submitted option values.
+	 * @return string[]
+	 */
+	private function sanitize_allowed_roles( array $input ): array {
+		if ( empty( $input['allowed_roles'] ) || ! is_array( $input['allowed_roles'] ) ) {
+			return [];
+		}
+
+		$submitted = array_filter( $input['allowed_roles'], 'is_string' );
+		$roles     = array_values( array_unique( array_intersect( $submitted, array_keys( wp_roles()->get_names() ) ) ) );
+		if ( $roles ) {
+			return $roles;
+		}
+
+		if ( ! empty( $input['_scpo_form'] ) && function_exists( 'add_settings_error' ) ) {
+			add_settings_error(
+				'scporder_options',
+				'scpo_unknown_roles',
+				__( 'The roles selected under "Who can reorder" no longer exist, so that setting was not changed. Your other settings were saved.', 'simple-custom-post-order' )
+			);
+		}
+
+		return $this->get_allowed_roles();
 	}
 
 	/**
@@ -2353,7 +2373,7 @@ class SCPO_Engine {
 				esc_html( translate_user_role( $role['name'] ) )
 			);
 		}
-		echo '<p class="description">' . esc_html__( 'Restrict drag-and-drop reordering to these roles. A role ticked here can reorder every item in the lists it can open, including posts it cannot edit, such as other people\'s or (for Contributors) published ones. Leave all unchecked to let anyone who can edit posts reorder the items they can edit (default). Developers can override with the scpo_capability filter.', 'simple-custom-post-order' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Restrict drag-and-drop reordering to these roles. A role ticked here can reorder every item in the lists it can open, including posts it cannot edit, such as other people\'s or (for Contributors) published ones. Leave all unchecked to let anyone who can edit posts reorder the items they can edit (default). This does not restrict the Order field in the editor and Quick Edit: anyone who can edit an item can change its position there. Developers can override with the scpo_capability filter.', 'simple-custom-post-order' ) . '</p>';
 		echo '</fieldset>';
 	}
 
@@ -2545,6 +2565,37 @@ class SCPO_Engine {
 			return false;
 		}
 		return current_user_can( $taxonomy->cap->manage_terms );
+	}
+
+	/**
+	 * Whether the current user may reorder every one of the submitted rows.
+	 *
+	 * The number of IDs in a request is not limited (a page tree can be long), so
+	 * rows are loaded and checked 100 at a time, stopping at the first refusal.
+	 * Loading them all up front let anyone who can reorder make the server fetch
+	 * as many full rows as a request body can name, only to be refused.
+	 *
+	 * @param int[] $ids      Post or term IDs.
+	 * @param bool  $is_posts True for posts, false for terms.
+	 * @return bool
+	 */
+	private function user_can_reorder_rows( array $ids, bool $is_posts ): bool {
+		$enabled = $is_posts ? $this->get_scporder_options_objects() : $this->get_scporder_options_tags();
+
+		foreach ( array_chunk( $ids, 100 ) as $chunk ) {
+			if ( $is_posts ) {
+				_prime_post_caches( $chunk, false, false );
+			} else {
+				_prime_term_caches( $chunk, false );
+			}
+			foreach ( $chunk as $id ) {
+				$allowed = $is_posts ? $this->scporder_user_can_edit_post( $id, $enabled ) : $this->scporder_user_can_edit_term( $id, $enabled );
+				if ( ! $allowed ) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/* ---- #45: placement of newly created items ----------------------- */

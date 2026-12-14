@@ -942,6 +942,86 @@ unregister_post_type( 'scpo_grant_tree' );
 wp_set_current_user( $user_before );
 
 /* ------------------------------------------------------------------ */
+section( '"Who can reorder" never opens up by itself; refused drags stay cheap' );
+require_once ABSPATH . 'wp-admin/includes/template.php'; // add_settings_error()
+$user_before = get_current_user_id();
+$admin_id    = (int) ( getenv( 'SCPO_USER' ) ?: 1 );
+wp_set_current_user( $admin_id );
+begin();
+add_role( 'SCPO_Shop_Editor', 'SCPO Shop Editor', [ 'read' => true, 'edit_posts' => true ] );
+$auth  = wp_insert_user( [ 'user_login' => 'scpo_open_auth_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'author' ] );
+$shop  = wp_insert_user( [ 'user_login' => 'scpo_open_shop_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'SCPO_Shop_Editor' ] );
+$mine  = (int) wp_insert_post( [ 'post_title' => 'scpo open', 'post_status' => 'publish', 'post_author' => $auth ] );
+$roles = static function (): array { return (array) ( get_option( 'scporder_options' )['allowed_roles'] ?? [] ); };
+$drag  = static function ( array $ids ) use ( $pages_payload ) {
+	return ajax( 'update_menu_order', [ 'nonce' => wp_create_nonce( 'scporder_nonce_action' ), 'order' => $pages_payload( $ids ) ] );
+};
+
+$o                  = get_option( 'scporder_options' );
+$o['objects']       = array_values( array_unique( array_merge( (array) $o['objects'], [ 'post', 'page' ] ) ) );
+$o['allowed_roles'] = [ 'SCPO_Shop_Editor' ];
+update_option( 'scporder_options', $o );
+t( 'a ticked role with capitals in its slug is saved', [ 'SCPO_Shop_Editor' ] === $roles(), json_encode( $roles() ) );
+wp_set_current_user( $auth );
+t( 'an Author left unticked is refused', $denied( $drag( [ $mine ] ) ) );
+wp_set_current_user( $shop );
+$r = $drag( [ $mine ] );
+t( 'the ticked role itself can reorder', ! empty( $r['success'] ), $why( $r ) );
+
+// The role disappears (the plugin that registers it is switched off), then an
+// unrelated save re-sanitizes the whole option.
+wp_set_current_user( $admin_id );
+remove_role( 'SCPO_Shop_Editor' );
+$r = ajax( 'scpo_ajax_reset_order', [ 'scpo_security' => wp_create_nonce( 'scpo-reset-order' ), 'items' => [ 'page' ] ] );
+t( 'Reset Order keeps a restriction to a role that is not registered right now', ! empty( $r['success'] ) && [ 'SCPO_Shop_Editor' ] === $roles(), $why( $r ) . ' ' . json_encode( $roles() ) );
+wp_set_current_user( $auth );
+t( 'the Author is still refused afterwards', $denied( $drag( [ $mine ] ) ) );
+
+wp_set_current_user( $admin_id );
+$o = get_option( 'scporder_options' );
+$GLOBALS['wp_settings_errors'] = [];
+update_option( 'scporder_options', array_merge( $o, [ 'allowed_roles' => [ 'scpo_no_such_role' ], 'order_column' => '1', '_scpo_form' => '1' ] ) );
+t( 'a form save with only unknown roles keeps the old list, saves the rest and says so once', [ 'SCPO_Shop_Editor' ] === $roles() && '1' === get_option( 'scporder_options' )['order_column'] && [ 'scpo_unknown_roles' ] === wp_list_pluck( get_settings_errors( 'scporder_options' ), 'code' ) );
+$GLOBALS['wp_settings_errors'] = [];
+update_option( 'scporder_options', array_merge( $o, [ 'allowed_roles' => [] ] ) );
+t( 'unticking every role still lifts the restriction', [] === $roles() );
+
+// No role ticked: rows are loaded in batches, up to the first refusal.
+$theirs  = (int) wp_insert_post( [ 'post_title' => 'scpo not yours', 'post_status' => 'publish', 'post_author' => $admin_id ] );
+$beyond  = 1000000000; // IDs far above any real row, to fill the request
+$loaded  = 0;
+$counter = static function ( $sql ) use ( &$loaded, $wpdb ) {
+	if ( preg_match( "/(?:FROM $wpdb->posts WHERE ID|WHERE t\.term_id) IN \(([^)]*)\)/", $sql, $m ) ) {
+		$loaded += substr_count( $m[1], ',' ) + 1;
+	}
+	return $sql;
+};
+wp_set_current_user( $auth );
+wp_cache_flush();
+add_filter( 'query', $counter );
+$r = $drag( array_merge( [ $theirs ], range( $beyond, $beyond + 1999 ) ) );
+t( 'a refused drag of 2,001 posts loads one batch at most', $denied( $r ) && $loaded > 0 && $loaded <= 110, "$loaded rows requested" );
+$loaded = 0;
+$r      = ajax( 'update_menu_order_tags', [ 'nonce' => wp_create_nonce( 'scporder_nonce_action' ), 'order' => $pages_payload( range( $beyond, $beyond + 1999 ) ) ] );
+t( 'a refused drag of 2,000 terms loads one batch at most', $denied( $r ) && $loaded > 0 && $loaded <= 110, "$loaded rows requested" );
+remove_filter( 'query', $counter );
+
+$own = [];
+for ( $i = 0; $i < 120; $i++ ) {
+	$own[] = (int) wp_insert_post( [ 'post_title' => "scpo own $i", 'post_status' => 'publish', 'post_author' => $auth ] );
+}
+t( 'a forbidden row in the second batch still refuses the whole drag', $denied( $drag( array_merge( $own, [ $theirs ] ) ) ) );
+$r = $drag( $own );
+$now = menu_orders( $own );
+asort( $now );
+t( 'an allowed drag of 120 posts is saved in the submitted order', ! empty( $r['success'] ) && array_keys( $now ) === $own, $why( $r ) );
+
+wp_set_current_user( $admin_id );
+rollback();
+wp_roles()->for_site( get_current_blog_id() ); // forget the rolled-back role changes
+wp_set_current_user( $user_before );
+
+/* ------------------------------------------------------------------ */
 section( 'Database failures and query opt-out' );
 $nonce = wp_create_nonce( 'scporder_nonce_action' );
 foreach ( [ 'update_menu_order', 'scpo_ajax_set_position', 'scpo_ajax_reset_order' ] as $method ) {

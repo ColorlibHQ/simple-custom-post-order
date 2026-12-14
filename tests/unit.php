@@ -97,11 +97,11 @@ function update_option( $name, $value ) {
 	$GLOBALS['scpo_options'][ $name ] = $value;
 	return true;
 }
-function current_user_can() { return $GLOBALS['scpo_can_edit']; }
+function current_user_can( $cap = '', $id = 0 ) { return $GLOBALS['scpo_can_edit'] && ! in_array( $id ?: $cap, $GLOBALS['scpo_denied'], true ); }
 function check_ajax_referer() {}
 function wp_unslash( $value ) { return $value; }
-function _prime_post_caches() {}
-function _prime_term_caches() {}
+function _prime_post_caches( $ids ) { $GLOBALS['scpo_primed'] += count( $ids ); }
+function _prime_term_caches( $ids ) { $GLOBALS['scpo_primed'] += count( $ids ); }
 function get_post( $id ) { return new WP_Post( $id ); }
 function get_term( $id ) { return new WP_Term(); }
 function get_taxonomy() { return (object) [ 'cap' => (object) [ 'manage_terms' => 'manage_categories' ] ]; }
@@ -120,8 +120,11 @@ function wp_doing_ajax() { return false; }
 function is_post_type_hierarchical() { return false; }
 function get_post_stati() { return [ 'publish' ]; }
 function absint( $value ) { return abs( (int) $value ); }
-function sanitize_key( $value ) { return $value; }
-function get_post_types() { return [ 'post' ]; }
+function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) ); }
+function get_post_types() { return [ 'post' => 'post' ]; }
+function get_taxonomies() { return [ 'post_tag' => 'post_tag' ]; }
+function wp_roles() { return new class { function get_names() { return $GLOBALS['scpo_roles']; } }; }
+function add_settings_error( $setting, $code ) { $GLOBALS['scpo_settings_errors'][] = $code; }
 
 function scpo_unit_reset() {
 	$GLOBALS['wpdb'] = new ScpoUnitDB();
@@ -129,6 +132,10 @@ function scpo_unit_reset() {
 	$GLOBALS['scpo_actions'] = $GLOBALS['scpo_invalidated'] = [];
 	$GLOBALS['scpo_option_failure'] = false;
 	$GLOBALS['scpo_can_edit'] = true;
+	$GLOBALS['scpo_denied'] = [];
+	$GLOBALS['scpo_primed'] = 0;
+	$GLOBALS['scpo_roles'] = [ 'editor' => 'Editor', 'Shop_Editor' => 'Shop Editor' ];
+	$GLOBALS['scpo_settings_errors'] = [];
 	$_POST = [];
 }
 function scpo_unit_ajax( $method, $post ) {
@@ -277,6 +284,46 @@ foreach ( [ 'write failure', 'read failure', 'option failure', 'success', 'zero 
 	scpo_unit_check( "reset: $scenario preserves settings unless successful", $expect_success === empty( get_option( 'scporder_options' )['objects'] ) );
 	if ( 'read failure' === $scenario ) { scpo_unit_check( 'reset read failure performs no writes', 0 === $wpdb->writes ); }
 }
+
+// A request may name any number of rows: they are loaded in batches, and only
+// until the first one the user may not reorder.
+$many = 'item[]=' . implode( '&item[]=', range( 1, 1000 ) );
+foreach ( [ 'update_menu_order' => 1, 'update_menu_order_tags' => 'manage_categories' ] as $method => $denied ) {
+	scpo_unit_reset();
+	$GLOBALS['scpo_denied'] = [ $denied ];
+	$r = scpo_unit_ajax( $method, [ 'order' => $many ] );
+	scpo_unit_check( "$method: a refused request loads one batch, not every submitted row", ! $r->success && 403 === $r->status && $GLOBALS['scpo_primed'] <= 100 );
+}
+scpo_unit_reset();
+$GLOBALS['scpo_denied'] = [ 1000 ];
+$r = scpo_unit_ajax( 'update_menu_order', [ 'order' => $many ] );
+scpo_unit_check( 'the last row of the last batch is still checked', ! $r->success && 403 === $r->status && 0 === $wpdb->writes );
+foreach ( [ 'update_menu_order', 'update_menu_order_tags' ] as $method ) {
+	scpo_unit_reset();
+	$wpdb->rows = array_map( static function ( $id ) { return [ $id, $id ]; }, range( 1, 1000 ) );
+	$r = scpo_unit_ajax( $method, [ 'order' => 'item[]=' . implode( '&item[]=', range( 1000, 1 ) ) ] );
+	scpo_unit_check( "$method: an allowed save of 1000 rows still goes through", $r->success && 1 === $wpdb->writes );
+}
+
+// "Who can reorder": an empty list means no restriction, so a selection must
+// never be emptied by validation.
+foreach ( [
+	'a slug with capitals is kept'                     => [ [], [ 'Shop_Editor' ], [ 'Shop_Editor' ] ],
+	'unknown roles are dropped from a valid selection' => [ [], [ 'gone', 'editor', 'editor' ], [ 'editor' ] ],
+	'a slug must match exactly'                        => [ [ 'editor' ], [ 'EDITOR' ], [ 'editor' ] ],
+	'only unknown roles: the stored list stays'        => [ [ 'gone' ], [ 'gone' ], [ 'gone' ] ],
+	'unticking every role lifts the restriction'       => [ [ 'editor' ], [], [] ],
+] as $name => [ $stored, $submitted, $expected ] ) {
+	scpo_unit_reset();
+	$GLOBALS['scpo_options']['scporder_options']['allowed_roles'] = $stored;
+	$clean = $scporder->sanitize_options( [ 'allowed_roles' => $submitted, '_scpo_form' => '1' ] );
+	scpo_unit_check( "allowed roles: $name", $expected === $clean['allowed_roles'] );
+	scpo_unit_check( "allowed roles: $name (notice only when nothing matched)", ( $submitted && ! array_intersect( $submitted, array_keys( $GLOBALS['scpo_roles'] ) ) ) === ( [ 'scpo_unknown_roles' ] === $GLOBALS['scpo_settings_errors'] ) );
+}
+scpo_unit_reset();
+$GLOBALS['scpo_options']['scporder_options']['allowed_roles'] = [ 'gone' ];
+$scporder->sanitize_options( [ 'allowed_roles' => [ 'gone' ] ] );
+scpo_unit_check( 'allowed roles: a save outside the settings form queues no notice', [] === $GLOBALS['scpo_settings_errors'] );
 
 if ( method_exists( 'SCPO_Engine', 'order_snapshot_matches' ) ) {
 	$matcher = new ReflectionMethod( 'SCPO_Engine', 'order_snapshot_matches' );
