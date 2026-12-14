@@ -1405,25 +1405,15 @@ class SCPO_Engine {
 		// does not prove the caller may edit the specific rows they submitted.
 		// Every ID must belong to an enabled sortable type the current user can
 		// actually edit (posts) or manage (terms), or the whole batch is refused.
+		if ( ! $this->user_can_reorder_rows( $ids, $is_posts ) ) {
+			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
+		}
+
 		if ( $is_posts ) {
-			_prime_post_caches( $ids, false, false );
-			$objects = $this->get_scporder_options_objects();
-			foreach ( $ids as $id ) {
-				if ( ! $this->scporder_user_can_edit_post( $id, $objects ) ) {
-					wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
-				}
-			}
 			$table     = $wpdb->posts;
 			$id_column = 'ID';
 			$column    = 'menu_order';
 		} else {
-			_prime_term_caches( $ids, false );
-			$tags = $this->get_scporder_options_tags();
-			foreach ( $ids as $id ) {
-				if ( ! $this->scporder_user_can_edit_term( $id, $tags ) ) {
-					wp_send_json_error( [ 'message' => __( 'Permission denied.', 'simple-custom-post-order' ) ], 403 );
-				}
-			}
 			$table     = $wpdb->terms;
 			$id_column = 'term_id';
 			$column    = 'term_order';
@@ -2575,6 +2565,37 @@ class SCPO_Engine {
 			return false;
 		}
 		return current_user_can( $taxonomy->cap->manage_terms );
+	}
+
+	/**
+	 * Whether the current user may reorder every one of the submitted rows.
+	 *
+	 * The number of IDs in a request is not limited (a page tree can be long), so
+	 * rows are loaded and checked 100 at a time, stopping at the first refusal.
+	 * Loading them all up front let anyone who can reorder make the server fetch
+	 * as many full rows as a request body can name, only to be refused.
+	 *
+	 * @param int[] $ids      Post or term IDs.
+	 * @param bool  $is_posts True for posts, false for terms.
+	 * @return bool
+	 */
+	private function user_can_reorder_rows( array $ids, bool $is_posts ): bool {
+		$enabled = $is_posts ? $this->get_scporder_options_objects() : $this->get_scporder_options_tags();
+
+		foreach ( array_chunk( $ids, 100 ) as $chunk ) {
+			if ( $is_posts ) {
+				_prime_post_caches( $chunk, false, false );
+			} else {
+				_prime_term_caches( $chunk, false );
+			}
+			foreach ( $chunk as $id ) {
+				$allowed = $is_posts ? $this->scporder_user_can_edit_post( $id, $enabled ) : $this->scporder_user_can_edit_term( $id, $enabled );
+				if ( ! $allowed ) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/* ---- #45: placement of newly created items ----------------------- */

@@ -285,6 +285,26 @@ foreach ( [ 'write failure', 'read failure', 'option failure', 'success', 'zero 
 	if ( 'read failure' === $scenario ) { scpo_unit_check( 'reset read failure performs no writes', 0 === $wpdb->writes ); }
 }
 
+// A request may name any number of rows: they are loaded in batches, and only
+// until the first one the user may not reorder.
+$many = 'item[]=' . implode( '&item[]=', range( 1, 1000 ) );
+foreach ( [ 'update_menu_order' => 1, 'update_menu_order_tags' => 'manage_categories' ] as $method => $denied ) {
+	scpo_unit_reset();
+	$GLOBALS['scpo_denied'] = [ $denied ];
+	$r = scpo_unit_ajax( $method, [ 'order' => $many ] );
+	scpo_unit_check( "$method: a refused request loads one batch, not every submitted row", ! $r->success && 403 === $r->status && $GLOBALS['scpo_primed'] <= 100 );
+}
+scpo_unit_reset();
+$GLOBALS['scpo_denied'] = [ 1000 ];
+$r = scpo_unit_ajax( 'update_menu_order', [ 'order' => $many ] );
+scpo_unit_check( 'the last row of the last batch is still checked', ! $r->success && 403 === $r->status && 0 === $wpdb->writes );
+foreach ( [ 'update_menu_order', 'update_menu_order_tags' ] as $method ) {
+	scpo_unit_reset();
+	$wpdb->rows = array_map( static function ( $id ) { return [ $id, $id ]; }, range( 1, 1000 ) );
+	$r = scpo_unit_ajax( $method, [ 'order' => 'item[]=' . implode( '&item[]=', range( 1000, 1 ) ) ] );
+	scpo_unit_check( "$method: an allowed save of 1000 rows still goes through", $r->success && 1 === $wpdb->writes );
+}
+
 // "Who can reorder": an empty list means no restriction, so a selection must
 // never be emptied by validation.
 foreach ( [
