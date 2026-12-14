@@ -2373,7 +2373,7 @@ class SCPO_Engine {
 				esc_html( translate_user_role( $role['name'] ) )
 			);
 		}
-		echo '<p class="description">' . esc_html__( 'Restrict drag-and-drop reordering to these roles. A role ticked here can reorder every item in the lists it can open, including posts it cannot edit, such as other people\'s or (for Contributors) published ones. Leave all unchecked to let anyone who can edit posts reorder the items they can edit (default). Developers can override with the scpo_capability filter.', 'simple-custom-post-order' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Restrict drag-and-drop reordering to these roles. A role ticked here can reorder every item in the lists it can open, including posts it cannot edit, such as other people\'s or (for Contributors) published ones. Leave all unchecked to let anyone who can edit posts reorder the items they can edit (default). This does not restrict the Order field in the editor and Quick Edit: anyone who can edit an item can change its position there. Developers can override with the scpo_capability filter.', 'simple-custom-post-order' ) . '</p>';
 		echo '</fieldset>';
 	}
 
