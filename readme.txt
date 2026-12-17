@@ -333,7 +333,7 @@ Deactivating leaves everything in place, so reactivating restores your order. De
 
 == Changelog ==
 
-= 2.9.3 - 2026-12-14 =
+= 2.9.3 - 2026-12-17 =
 
 * Fixed the *Who can reorder* restriction being dropped when the only ticked roles have capitals or spaces in their internal name (for example `Shop_Editor`). The choice was saved as "no restriction", so anyone who can edit posts could reorder. If you use such a role, please tick it again under Settings → SCPOrder: the earlier choice was never stored.
 * Fixed *Reset Order* dropping the restriction when the plugin that adds a ticked role is switched off at that moment.

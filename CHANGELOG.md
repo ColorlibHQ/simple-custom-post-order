@@ -5,7 +5,7 @@ WordPress.org-formatted history lives in [`readme.txt`](readme.txt); this file m
 recent releases in [Keep a Changelog](https://keepachangelog.com/) style and follows
 [Semantic Versioning](https://semver.org/).
 
-## [2.9.3] - 2026-12-14
+## [2.9.3] - 2026-12-17
 
 ### Security
 - **The *Who can reorder* restriction could be dropped without anyone unticking it.** An empty `allowed_roles` list means "anyone who can edit posts", and validation could empty it. Slugs went through `sanitize_key()`, so ticking only a role such as `Shop_Editor` was stored as `[]`. Reset Order re-saves the whole option, so it also dropped a restriction to a role that was not registered at that moment (its plugin switched off). Slugs are now matched exactly, as post types and taxonomies have been since 2.8.9, and the stored list is kept when none of the submitted roles is registered; a save from the settings form then shows an error. Unticking every role still lifts the restriction. Sites that ticked such a role must tick it again, because the choice was never stored. Low severity: it affects display order only, and users could still move only items they can edit.
